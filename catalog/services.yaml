@@ -32,6 +32,7 @@ org:
 # and the staff services, and review any folder whose team has no members yet.
 staff:
   - MajidNami
+  - moeinEN
 
 services:
   - code: S1
