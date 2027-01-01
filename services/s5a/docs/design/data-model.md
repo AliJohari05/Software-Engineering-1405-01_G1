@@ -1,7 +1,7 @@
 ---
 team: S5A
 doc: data-model
-version: "0.2"
+version: "0.3"
 ---
 
 # Data Model: S5A Reviews, Media & Trust
@@ -648,7 +648,7 @@ erDiagram
 
 #### `s5a_outbox_delivery`
 
-**توضیح کلی:** وضعیت ارسال هر رخداد به هر سرویس گیرنده. خالی بودن `delivered_at` یعنی پیام هنوز تحویل نشده است.
+**توضیح کلی:** وضعیت ارسال هر رخداد به هر سرویس گیرنده. خالی بودن `delivered_at` یعنی پیام هنوز تحویل نشده است. گیرنده‌ها هنگام ثبت رخداد طبق `FR-10.1` تعیین می‌شوند: برای نظر و رسانه آن، S1، S2 و S4؛ برای رسانه سرویس دیگر، `s5a_media.client_service`؛ و برای عکس گزارش آسیبی که برای S7 فرستاده شده (`s5a_damage_report_media`)، S7. تلاش دوباره همان ردیف رخداد و همان شناسه را می‌فرستد.
 
 | ستون | نوع | قید | توضیح |
 | --- | --- | --- | --- |
@@ -746,7 +746,7 @@ ALTER TABLE s5a_panorama_view ADD CONSTRAINT s5a_panorama_view_ranges
 | `listReviews` | `media[].variants[].url` | نشانی ساخته‌شده از `s5a_media_variant.storage_key` |
 | `createMedia` | `id`، `status` | ستون‌های هم‌نام در `s5a_media` |
 | `createMedia` | `upload_url` | نشانی امضاشده موقت، ساخته‌شده از `s5a_media.storage_key` |
-| `completeMediaUpload`، `getMedia` | `id`، `owner_id`، `client_service`، `media_type`، `status`، `status_version`، `failure_reason`، `created_at` | ستون‌های هم‌نام در `s5a_media` |
+| `completeMediaUpload`، `getMedia` | `id`، `owner_id`، `client_service`، `media_type`، `status`، `status_version`، `failure_reason`، `created_at` | ستون‌های هم‌نام در `s5a_media`؛ `owner_id`، `client_service` و `failure_reason` فقط برای بارگذارنده و سرویس صاحب رسانه |
 | `completeMediaUpload`، `getMedia` | `variants[].kind`، `variants[].url` | `s5a_media_variant.kind` و نشانی ساخته‌شده از `s5a_media_variant.storage_key` |
 | `completeMediaUpload`، `getMedia` | `variants[]` با `kind` برابر `original` | نشانی ساخته‌شده از `s5a_media.storage_key`؛ فقط برای بارگذارنده و سرویس صاحب رسانه |
 | `completeMediaUpload`، `getMedia` | `panorama` و زاویه‌های آن | ستون‌های هم‌نام در `s5a_panorama_view`؛ برای رسانه دیگر `null` |
