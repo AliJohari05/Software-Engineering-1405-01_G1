@@ -1,7 +1,7 @@
 ---
 team: S5A      # filled in by the course staff
 doc: srs
-version: "1.1"      # 1.0 is the Phase 3 document; every later change raises it (section 11)
+version: "1.2"      # 1.0 is the Phase 3 document; every later change raises it (section 11)
 ---
 
 # Software Requirements Specification — S5A Reviews, Media & Trust
@@ -18,7 +18,7 @@ This document specifies `S5A` (Reviews, Media & Trust), the shared layer for use
 | --- | --- |
 | We own | Reviews (rating 1–5, text, previous versions, status); consumed review licenses (`jti`); target scores (Bayesian average and count); media files, processed versions and processing status; private media metadata (EXIF time and location, pHash); fraud rules, flags, user reports and the moderation queue; moderation and appeal decisions; computed organizer reputation |
 | We do not own (with the owning service) | Places (C1); trails and hike verification (S4); programs, events, organizers and participation verification (S3); trips and stop attendance (S2); issuing review licenses (S2, S3, S4); heritage records and applying damage reports to them (S7); stories, virtual tours and panorama tiling (S8); search index and map layers (S1); links from media to other services' content (the content owner); user identity and roles, including moderator (core authentication service) |
-| We provide to others | Score and count of public reviews for one or up to 100 targets (S1, S2); public reviews of a target (S1, S2, S3, S4; pending coordination); media upload, processing and storage with a result event (S4, S7, S8); content-removed events (S1, S2, S4, S7, S8); organizer reputation (S3, conditional on OQ-04); heritage damage reports (S7, proposed, conditional on OQ-02); confirmed place attributes (C1, S1; optional, conditional on OQ-01) |
+| We provide to others | Score and count of public reviews for one or up to 100 targets (S1, S2); public reviews of a target (S1, S2, S3, S4; pending coordination); media upload, processing and storage with a result event (S4, S7, S8); content-removed events (S1, S2, S4, S7, S8); organizer reputation (S3); heritage damage reports (S7, proposed, conditional on OQ-02); confirmed place attributes (C1, S1; optional, conditional on OQ-01) |
 | Pending ownership | Damage reports (OQ-02): S5A is proposed to receive, validate and hand them to S7. Place attributes (OQ-01): S5A is proposed to collect answers and compute agreement |
 
 ### 1.3 Out of scope
@@ -26,7 +26,7 @@ This document specifies `S5A` (Reviews, Media & Trust), the shared layer for use
 - Issuing review licenses and verifying user attendance: this is the job of `S2`, `S3` and `S4`.
 - Machine-learning fraud detection: only rule-based detection this term.
 - Video upload and playback.
-- Panorama tiling: this is the job of `S8`; `S5A` only stores the file and a small version, and any further processing depends on `OQ-05`.
+- Panorama tiling: this is the job of `S8`; `S5A` stores the full file, a small version and the view angles read from the file (`OQ-05`).
 - Business-owner replies to reviews and "helpful" votes.
 - Automatic translation of reviews.
 - Email or SMS notifications to users, including telling a reporter the outcome of a report.
@@ -45,7 +45,7 @@ This document specifies `S5A` (Reviews, Media & Trust), the shared layer for use
 | Verified attendance | A user's presence at a target, confirmed by the license issuer from its own data (trail completion, registration, trip stop) | S2, S3, S4 |
 | Review license | A signed, single-use token holding issuer, user ID, target type and ID, expiry time and a unique ID (`jti`), issued after verified attendance | Issuer: S2, S3 or S4; shared format pending `OQ-03` |
 | Target score | Bayesian average of the ratings of a target's published and reported reviews, together with their count | S5A |
-| Organizer reputation | One Bayesian average over the pooled public reviews of all programs of an organizer, with their count (conditional on `OQ-04`; formula in `DE-01`) | S5A |
+| Organizer reputation | One Bayesian average over the pooled public reviews of all programs of an organizer, with their count (formula in `DE-01`) | S5A |
 | Media | An image, panorama or audio file uploaded through S5A, with its processed versions | S5A |
 | Media owner service | The service (S4, S7 or S8) that uploads media on behalf of a user and keeps the link to its own content | S4, S7, S8 |
 | Fraud rule | A condition on a review, media or author behavior that marks the item as suspicious when true | S5A |
@@ -110,9 +110,9 @@ It creates value for travelers (decisions based on real experience), for `S1` an
 4. On Friday morning Ali plans next weekend for his friends in `S2`. `S2` gets the scores of 35 suggested places and trails from `S5A` in one request and ranks them (`US-08`). Ali sees Sara's review and photos on the Darband trail page (`US-05`).
 5. The same day ten five-star reviews arrive within an hour for a cafe on the trail. The "review burst" rule fires and new reviews go to the moderation queue before publication (`US-01`, flow 4a). A moderator sees that the texts are almost identical and hides them with the reason "fake" (`US-07`).
 6. After hiding, `S5A` publishes a content-removed event and `S1` removes these reviews from its search index (`US-10`). The cafe score is recomputed without them.
-7. Proposed interaction: when `S3` shows an organizer page, it gets the reputation from `S5A`; the program-to-organizer mapping depends on `OQ-04` (`US-11`).
+7. Proposed interaction: when `S3` shows an organizer page, it gets the reputation from `S5A`; the organizer ID comes with the review license of `S3` (`US-11`).
 8. A traveler submits a ready photo and a damage description of a heritage site. If the report is suspicious a moderator checks it; after approval `S5A` sends it to `S7` and records acceptance or rejection (`US-12`, `OQ-02`).
-9. `S8` requests uploads of a panorama and audio for a virtual tour; `S5A` announces the basic processing result and `S8` keeps the link to the tour. Extra panorama processing depends on `OQ-05` (`US-09`).
+9. `S8` requests uploads of a panorama and audio for a virtual tour; `S5A` announces the basic processing result and `S8` keeps the link to the tour. For the panorama, `S8` also gets the full file and its view angles and does the tiling itself (`US-09`).
 
 ### 2.4 Requirement sources
 
@@ -407,7 +407,7 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 2. S5A returns a media ID and a temporary upload URL.
 3. The user uploads and confirms, and S5A processes the file.
 4. S5A publishes a "media ready" event for that service.
-5. The service gets the public version URLs from S5A.
+5. The service gets the public version URLs from S5A and, for its own media, the URL of the full file without private metadata; a panorama also has its view angles.
 
 **Exception flows**
 
@@ -422,9 +422,10 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 3. Given a valid audio file and temporary worker errors, when processing fails three times, then "media failed" is published (3a).
 4. Given the S7 webhook is down when processing ends, when it is back, then "media ready" is delivered within 2 minutes (4a).
 5. Images are tested for S4 and S7 and audio and panorama (basic processing) for S8; the result event goes only to the requester.
-6. Another service cannot register or delete media it does not own; reading public versions is allowed.
+6. Another service cannot register or delete media it does not own or get its full file; reading public versions is allowed.
 7. Public URLs exist only for ready and allowed media; failed, hidden or deleted media have none.
-8. Panoramas up to 50 MB and audio up to 20 MB are tested as in DE-09; further panorama processing depends on agreement with S8.
+8. Panoramas up to 50 MB and audio up to 20 MB are tested as in DE-09; tiling is not done by S5A.
+9. Given a ready partial panorama with angle metadata, when its owner service reads it, then the full file URL and the angles are returned; an angle missing in the file is empty, and the capture location is never returned.
 
 ### US-10: Learn that content was removed
 
@@ -461,7 +462,7 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 | Actor | S3 when showing the programs of a nature tour organizer |
 | Goal | As S3, I want the reputation of an organizer so that participants know the quality of past programs before registering |
 | Priority | Should |
-| Dependencies | S3 (organizer ID in the license; OQ-04) |
+| Dependencies | S3 (organizer ID in the license; N-04) |
 | Source | Phase 2 (organizer reputation for S3) |
 
 **Main flow**
@@ -478,7 +479,7 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 1. Given an organizer with two programs and 12 published reviews, when S3 asks, then `count` is 12 and the reputation is (5 × m + sum of the 12 ratings) / (5 + 12), where m is the mean rating of all public reviews of all programs; per-program scores are not averaged.
 2. Given a new organizer without reviews, then an empty reputation and count zero are returned (2a).
 3. Given an organizer with programs but no public review, then an empty reputation and count zero are returned.
-4. Given no valid program-to-organizer mapping, then "reputation not available" is returned and no review is attributed to a wrong organizer (conditional on OQ-04).
+4. Given an organizer ID not yet known to S5A, then an empty reputation and count zero are returned, as for a new organizer, and no review is attributed to a wrong organizer.
 
 ### US-12: Report damage to a heritage site
 
@@ -505,7 +506,7 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 
 **Acceptance criteria**
 
-1. Given a report with a description and one ready photo and no fired rule, when submitted, then an event with site ID, description and photo URL is published.
+1. Given a report with a description and one ready photo and no fired rule, when submitted, then an event with report ID, site ID, description and photo media IDs is published.
 2. Given a report without a photo, then it is rejected and no event is published (1a).
 3. Given a duplicate image and active R5, when submitted, then the report is in the queue and no event is published (2a).
 4. Given an "invalid site" answer from S7, when it arrives, then the report is rejected (4a).
@@ -791,7 +792,7 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | WHEN a normal image is processed, the service SHALL create WebP versions with a long side of 320 and 1280 pixels (for panoramas, only storage and a small version without tiling are assumed until OQ-05). |
+| Description | WHEN a normal image is processed, the service SHALL create WebP versions with a long side of 320 and 1280 pixels (for a panorama, only the 320-pixel version without tiling; the full file is kept for FR-09.2). |
 | Trigger | Processing job run |
 | Preconditions | The media is processing. |
 | Postconditions | The media is ready after all processing, including EXIF removal and pHash. |
@@ -819,7 +820,7 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | The service SHALL NOT keep any EXIF metadata in public versions or in the stored original of an image after capture time and place have been extracted. |
+| Description | The service SHALL NOT keep any EXIF metadata in public versions or in the stored original of an image after capture time and place and, for a panorama, the view angles (FR-02.14) have been extracted. |
 | Trigger | — |
 | Preconditions | — |
 | Postconditions | — |
@@ -926,6 +927,20 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 | Priority | Must |
 | Verification | Test: ready, failed, expired and unauthorized owner |
 | Related story | US-02, US-09 |
+
+### FR-02.14: Read panorama view angles
+
+| Field | Value |
+| --- | --- |
+| Description | WHEN a panorama is processed, the service SHALL read its view angles from the file metadata and store them: horizontal range (yaw, -180 to 180 degrees), vertical range (pitch, -90 to 90 degrees) and compass heading of the image centre (0 to less than 360 degrees). |
+| Trigger | Processing job run |
+| Preconditions | Valid panorama; a missing angle is left empty and processing continues. |
+| Postconditions | The angles are available with the media; they are not private metadata. |
+| Inputs | Original file |
+| Outputs | Minimum and maximum yaw, minimum and maximum pitch, heading |
+| Priority | Must |
+| Verification | Test: full panorama, partial panorama and a file without angle metadata |
+| Related story | US-09 |
 
 ### FR-03.1: Recheck after edit
 
@@ -1253,14 +1268,14 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | WHEN a reader or authorized service requests a ready public media, the service SHALL return the URLs of its public versions (non-ready, failed, hidden or deleted media have none; ownership change or deletion needs owner permission). |
+| Description | WHEN a reader or authorized service requests a ready public media, the service SHALL return the URLs of its public versions and, for a panorama, its view angles (non-ready, failed, hidden or deleted media have none; ownership change or deletion needs owner permission). The URL of the full file, for media of S7 and S8, is returned only to the uploader and the media owner service. |
 | Trigger | Service or user request |
 | Preconditions | The media is public and ready; management operations check the owner identity. |
 | Postconditions | — |
 | Inputs | Media ID |
-| Outputs | Version URLs |
+| Outputs | Version URLs, full file URL for the owner, panorama view angles |
 | Priority | Must |
-| Verification | Test: public URL and no access to failed, hidden and deleted media |
+| Verification | Test: public URL, no access to failed, hidden and deleted media, and no full file URL for other callers |
 | Related story | US-09 |
 
 ### FR-09.3: Authenticate uploading service
@@ -1323,14 +1338,14 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | WHEN an authenticated S3 requests an organizer reputation and a valid program mapping exists, the service SHALL pool all public reviews of all programs of that organizer into one set and apply the DE-01 Bayesian formula once to that set (conditional on OQ-04). |
+| Description | WHEN an authenticated S3 requests an organizer reputation, the service SHALL pool all public reviews of all programs of that organizer into one set and apply the DE-01 Bayesian formula once to that set. |
 | Trigger | S3 request |
-| Preconditions | S3 is authenticated and a valid mapping is available. |
+| Preconditions | S3 is authenticated; the organizer of each program is known from the review license (N-04). |
 | Postconditions | — |
 | Inputs | Organizer ID |
-| Outputs | Reputation = (C × m + sum of pooled ratings) / (C + n), with C = 5, n the number of pooled reviews and m the mean rating of all public reviews of all programs (of every organizer); count n. Empty and zero when n = 0; "not available" without mapping (review submission is not blocked) |
-| Priority | Should (conditional on OQ-04) |
-| Verification | Test: two programs, program without review, no mapping (after agreement) |
+| Outputs | Reputation = (C × m + sum of pooled ratings) / (C + n), with C = 5, n the number of pooled reviews and m the mean rating of all public reviews of all programs (of every organizer); count n. Empty and zero when n = 0, also for an organizer not yet known to S5A |
+| Priority | Should |
+| Verification | Test: two programs, program without review, unknown organizer |
 | Related story | US-11 |
 
 ### FR-12.1: Submit damage report
@@ -1370,7 +1385,7 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 | Preconditions | — |
 | Postconditions | Awaiting S7; a persistent event is in the outbox. |
 | Inputs | Report |
-| Outputs | Webhook POST with site ID, description and image URLs |
+| Outputs | Webhook POST with report ID, site ID, description and media IDs of the images; S7 gets the image URLs with FR-09.2 |
 | Priority | Should (conditional on OQ-02) |
 | Verification | Test: direct path, approval path, no sending on rejection |
 | Related story | US-12 |
@@ -1609,10 +1624,10 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Role | Access |
 | --- | --- |
-| Reader (even without login) | Read public reviews, target scores and URLs of ready public versions; no metadata, previous versions, queue or private moderation decisions. |
+| Reader (even without login) | Read public reviews, target scores and URLs of ready public versions; no full files of S7 and S8 media, private metadata, previous versions, queue or private moderation decisions. |
 | Traveler (logged in) | Reader access; submit a review with a license; edit and delete own reviews; report reviews; upload, view status of and delete own media; appeal once on own review; submit and view own damage reports (OQ-02); answer attributes (OQ-01). |
 | Moderator | Read the queue and moderation details, previous review versions and private media metadata; approve, hide and dismiss reports; moderate damage reports (conditional); record decision reasons. The role alone does not allow editing others' reviews. |
-| Authenticated services (limited scope) | Read public reviews and media: S1, S2, S3, S4 (proposed); bulk scores: S1, S2; reputation: S3 (OQ-04); upload, status and deletion of own media: S4, S7, S8; damage report answer: S7 only (OQ-02); confirmed attributes: S1 and Facilities & Transportation (OQ-01). None has access to private metadata or previous versions. |
+| Authenticated services (limited scope) | Read public reviews and media: S1, S2, S3, S4 (proposed); bulk scores: S1, S2; reputation: S3; upload, status and deletion of own media: S4, S7, S8; full file of own media: S7, S8; damage report answer: S7 only (OQ-02); confirmed attributes: S1 and Facilities & Transportation (OQ-01). None has access to private metadata or previous versions. |
 | No unauthorized role | No right to read private data, edit others' reviews, reassign others' media or make moderation decisions; requests needing authentication without credentials are rejected. |
 
 ### Proposed data retention policy (NFR-08, NFR-09, DE-13)
@@ -1632,7 +1647,7 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 | N-01 | S4 | Review license after a verified hike, and the public key | At request time (before review submission), and on key rotation or expiry | US-01, FR-01.1, FR-01.10, AS-01, OQ-03 | fail-closed: without a valid key the review is rejected; a revoked key is not accepted | Yes |
 | N-02 | S2 | Review license for trip stops with verified attendance, and the public key | At request time (before review submission), and on key rotation or expiry | US-01, FR-01.1, FR-01.10, AS-01, OQ-03 | fail-closed: without a valid key the review is rejected; a revoked key is not accepted | Yes |
 | N-03 | S3 | Review license for program participants, and the public key | At request time (before review submission), and on key rotation or expiry | US-01, FR-01.1, FR-01.10, AS-01, OQ-03 | fail-closed: without a valid key the review is rejected; a revoked key is not accepted | Yes |
-| N-04 | S3 | Program-to-organizer mapping (in the license or by API) | At request time (before review submission) | US-11, FR-11.1, OQ-04 | The review is stored; no final reputation is given until the mapping exists | New need |
+| N-04 | S3 | Program-to-organizer mapping (in the license or by API) | At request time (before review submission) | US-11, FR-11.1, OQ-04 | The review is stored; it is not counted in the reputation until the mapping exists | New need |
 | N-05 | S7 | Webhook address that receives the damage report event, and the acceptance or rejection answer | After a report passes the rules or moderator approval | US-07, US-12, FR-12.3 to FR-12.5, OQ-02 | The report stays awaiting; the persistent event is sent again without duplicate effect | Yes |
 | N-06 | C1 | Confirm that a place ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
 | N-07 | S4 | Confirm that a trail ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
@@ -1657,7 +1672,7 @@ User ID, moderator role and service credentials come from the shared authenticat
 | US-06 | Google Maps; Phase 2 (moderation queue); User 1 | FR-06.1 to FR-06.3 | NFR-07 | — |
 | US-07 | Phase 2 (human moderation); User 2 | FR-02.7, FR-03.2, FR-05.4, FR-07.1 to FR-07.7, FR-12.5 | NFR-07, NFR-09 | — |
 | US-08 | Phase 2 (scores for S1 and S2); course example | FR-05.2, FR-08.1 to FR-08.3 | NFR-02 | N-06, N-07, N-08 |
-| US-09 | Phase 2 (media agreement with S4, S7, S8) | FR-02.1 to FR-02.5, FR-02.8, FR-02.12, FR-02.13, FR-09.1 to FR-09.4, FR-10.2 | NFR-04, NFR-06, NFR-07 | — |
+| US-09 | Phase 2 (media agreement with S4, S7, S8) | FR-02.1 to FR-02.5, FR-02.8, FR-02.12 to FR-02.14, FR-09.1 to FR-09.4, FR-10.2 | NFR-04, NFR-06, NFR-07 | — |
 | US-10 | Phase 2 (hiding and removal event) | FR-04.1, FR-07.7, FR-09.4, FR-10.1, FR-10.2 | NFR-06 | N-09, N-10, N-11, N-12, N-13 |
 | US-11 | Phase 2 (organizer reputation for S3) | FR-11.1 | NFR-07 | N-04 |
 | US-12 | Phase 2 (damage reports to S7) | FR-10.2, FR-12.1 to FR-12.5 | NFR-06, NFR-07 | N-05 |
@@ -1701,12 +1716,12 @@ The constraints `NFR-10` and `NFR-11` come from the Phase 2 description and the 
 | DE-11 | Decision (proposed) | Three attempts for temporary errors, 30 and 60 seconds apart; permanent errors are not retried. | FR-02.8, NFR-05 | Team review; adjustable after testing. |
 | DE-12 | Decision (proposed) | A damage report has no rating; only applicable rules such as duplicate text and photo (set B) are checked; R3 applies to rated reviews only. | FR-12.1, US-12, OQ-02 | Agreement with S7 and the coach. |
 | DE-13 | Decision (proposed) | Physical deletion and data access follow the NFR-09 table; the appeal window and the private metadata limit are independent. | NFR-08, NFR-09 | Team and coach review; non-content data period in OQ-08. |
-| DE-14 | Decision | Events are sent as HTTP POST webhooks to the address each consumer team gives in its request; the outbox keeps undelivered events. | FR-09.1, FR-10.1, FR-10.2, FR-12.3, NFR-06 | Common rules of Phase 4. |
+| DE-14 | Decision | Events are sent as HTTP POST webhooks to the address each consumer team gives in its request; the outbox keeps undelivered events. S8 in this document means its two teams, S8A and S8B; each gives its own address and receives the events of its own media. | FR-09.1, FR-10.1, FR-10.2, FR-12.3, NFR-06 | Common rules of Phase 4. |
 | OQ-01 | Open question | Are place attributes owned by S5 or by Facilities & Transportation? | US-13, FR-13.1 to FR-13.4 | Coach and the Facilities & Transportation team; unanswered. |
-| OQ-02 | Open question | Are damage reports owned by S5 or S7? | US-07, US-12, FR-12.1 to FR-12.5 | Coach and team S7; unanswered. |
-| OQ-03 | Open question | Exact license format, signature algorithm, issuer identification and key rotation and revocation policy. | FR-01.1, FR-01.2, FR-01.10, AS-01, DE-07 | Teams S2, S3, S4; responsibility boundary clarified in the second coach meeting, format and algorithm open. The S2 draft proposes that S5 asks S2 to check and consume the permit when a review is written; this is not yet agreed. |
-| OQ-04 | Open question | Does the S3 license carry the organizer ID, or is the mapping provided another way? | FR-11.1 | Team S3; unanswered. |
-| OQ-05 | Open question | What panorama processing and audio format and bit rate does S8 need? Basic processing is proposed until agreed. | US-09, FR-02.4, FR-02.5 | Team S8; unanswered. The S8B draft needs the full panorama file and its angle metadata for tiling. |
+| OQ-02 | Open question | Are damage reports owned by S5 or S7? | US-07, US-12, FR-12.1 to FR-12.5 | The S7 requirements document agrees that S5 owns the raw reports and S7 decides the site status; confirmation of the coach is pending. |
+| OQ-03 | Open question | Exact license format, signature algorithm, issuer identification and key rotation and revocation policy. | FR-01.1, FR-01.2, FR-01.10, AS-01, DE-07 | Teams S2, S3, S4; responsibility boundary clarified in the second coach meeting, format and algorithm open. The S2 draft proposes that S5 asks S2 to check and consume the permit when a review is written; this is not yet agreed. S3 answered in its contract 0.1.0: a signed license held by the user and a list of public keys. |
+| OQ-04 | Question (answered) | Does the S3 license carry the organizer ID, or is the mapping provided another way? | FR-11.1 | Team S3: the license carries `organizer_id`, and `getProgram` also returns it (S3 contract 0.1.0). |
+| OQ-05 | Open question | What panorama processing and audio format and bit rate does S8 need? | US-09, FR-02.4, FR-02.5, FR-02.14, FR-09.2 | S8A and S8B asked for the full panorama file and its angles. S5A proposes these and a 96 kbit/s OGG audio version; confirmation of both teams is pending. |
 | OQ-06 | Open question | Is the account creation date available from authentication? No current rule needs account data: R3 uses the first activity in S5, which S5 stores itself. | FR-01.6 | Fields needed from the account service per rule: R1 to R5 none (user ID only). If the course staff provide the creation date and the team changes R3, a cross-service need is added. |
 | OQ-07 | Question (answered) | Expected number of user stories, and must all of them be implemented? | User stories and priorities | The coach confirmed that there is no fixed number of user stories. The team should define a user story for each feature it intends to implement. Additional user stories are allowed, and implementing all documented user stories is not mandatory. (Marked answered in the second coach meeting, 23 Azar 1405.) |
 | OQ-08 | Open question | How long is the minimum non-content data (license consumption and moderation decision) kept? | FR-01.3, NFR-09 | Coach and team; no extra text or private metadata is kept. |
@@ -1718,3 +1733,4 @@ The constraints `NFR-10` and `NFR-11` come from the Phase 2 description and the 
 | --- | --- | --- |
 | 1.0 | Baseline from the Phase 3 document | — |
 | 1.1 | Webhooks instead of a message bus (US-04, US-09, US-10, US-12, FR-09.1, FR-10.1, FR-10.2, FR-12.3, NFR-06, AS-04, DE-14, N-05); page-based lists (US-05, FR-05.1, FR-07.1); event receivers added to the needs table (N-09 to N-13); OQ-06 and OQ-07 clarified; organizer reputation formula (US-11, FR-11.1, DE-01); EXIF removed from originals (US-02, FR-02.6); media attached only on submit or edit (FR-02.11, FR-03.1); background target check (N-06 to N-08); OQ-03 and OQ-05 updated | Phase 4 common rules and team review |
+| 1.2 | Full file for the media owner (US-09, FR-02.4, FR-09.2, NFR-07); panorama view angles (US-09, FR-02.6, FR-02.14); damage report event carries media IDs (US-12, FR-12.3); no separate "not available" state for organizer reputation (US-11, FR-11.1); S8 means S8A and S8B (DE-14); OQ-02, OQ-03 and OQ-05 updated, OQ-04 answered | Requests of other teams in Phase 4 |
