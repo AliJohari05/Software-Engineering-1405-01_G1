@@ -1,7 +1,7 @@
 ---
 team: s8b
 doc: srs
-version: "1.0"
+version: "1.1"
 ---
 
 # Software Requirements Specification — S8B Stories & Virtual Tours
@@ -568,10 +568,11 @@ Main entity: روایت / گشت مجازی
 | --- | --- | --- | --- | --- |
 | AS-08.1 | AS | سرویس S7 برای عکس‌های قدیمی تاییدشده، مختصات و زاویه دید زمین‌مرجع‌شده را در پاسخ API برمی‌گرداند. | US-02 | تایید قرارداد API با تیم S7 در فاز بعدی |
 | DE-08.1 | DE | زمان انتظار (Timeout) فراخوانی سرویس‌های ارجاع‌دهنده هنگام نمایش روایت ۲ ثانیه تعیین شد تا کل زمان پاسخ زیر ۳ ثانیه بماند. | NFR-08.1, NFR-08.2 | تصمیم تیم بر اساس بودجه کارایی فاز ۲ |
-| OQ-08.1 | OQ | آیا snapshot ها باید در سمت کاربر ذخیره شوند یا در دیتابیس اختصاصی سرویس 8 | FR-08.4.1, NFR-08.3 | پاسخ‌دهنده: تیم S8 \| وضعیت: باز |
+| OQ-08.1 | OQ | آیا snapshot ها باید در سمت کاربر ذخیره شوند یا در دیتابیس اختصاصی سرویس 8 | FR-08.4.1, NFR-08.3 | پاسخ‌دهنده: تیم S8 \| وضعیت: بسته. پاسخ: خلاصه پایدار در دیتابیس اختصاصی S8B ذخیره می‌شود (بخش تصمیم‌ها در `design/data-model.md`) |
 
 ## 11. Change history
 
 | Version | Change | Reason |
 | --- | --- | --- |
 | 1.0 | Baseline from the Phase 3 document | — |
+| 1.1 | Closed `OQ-08.1`: snapshots are stored in the S8B database | The decision was made in the data model |
