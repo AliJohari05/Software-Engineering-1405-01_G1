@@ -1,7 +1,7 @@
 ---
 team: S5A
 doc: data-model
-version: "0.1"
+version: "0.2"
 ---
 
 # Data Model: S5A Reviews, Media & Trust
@@ -18,19 +18,20 @@ version: "0.1"
 | داده سرویس‌های دیگر | فقط شناسه نگه داشته می‌شود و نسخه‌ای از داده ذخیره نمی‌شود. برای قاعده `R3`، تا روشن شدن `OQ-06`، زمان نخستین فعالیت کاربر از داده خود S5A محاسبه می‌شود. | داده همیشه به‌روز می‌ماند و مالک آن همان سرویس اصلی است. |
 | کلید عمومی صادرکنندگان مجوز | در پایگاه داده نیست و حداکثر ۲۴ ساعت در حافظه نهان (Redis) می‌ماند (`DE-07`). بدون کلید، ثبت نظر رد می‌شود. | کلید داده S2، S3 و S4 است و ممکن است عوض شود. |
 | فایل‌های رسانه | فایل در ذخیره‌ساز شیء است و پایگاه داده فقط `storage_key` را دارد. | پایگاه داده کوچک می‌ماند و کاربر فایل را مستقیم بارگذاری می‌کند. |
-| داده خصوصی عکس | زمان و مکان عکاسی در جدول جدا و حداکثر ۹۰ روز نگه داشته می‌شود. EXIF پس از استخراج از همه فایل‌ها، از جمله فایل اصلی، پاک می‌شود. | حذف ردیف جدول کافی نیست اگر همان داده در فایل اصلی باقی بماند. |
+| داده خصوصی عکس | زمان و مکان عکاسی در جدول جدا و حداکثر ۹۰ روز نگه داشته می‌شود. EXIF پس از استخراج از همه فایل‌ها، از جمله فایل اصلی، پاک می‌شود. زاویه‌های پانوراما خصوصی نیستند و پیش از پاک شدن فراداده در `s5a_panorama_view` ذخیره می‌شوند. | حذف ردیف جدول کافی نیست اگر همان داده در فایل اصلی باقی بماند. |
 | پردازش پس‌زمینه | کارها با Celery اجرا می‌شوند و Redis واسط صف است. وضعیت و تعداد تلاش‌ها در `s5a_media` می‌ماند. یک کار دوره‌ای رسانه‌های مانده در `processing` را دوباره به صف می‌فرستد. کارگر ردیف را قفل می‌کند و اگر وضعیت دیگر `processing` نباشد، کاری نمی‌کند. | با پاک شدن Redis یا خاموش شدن کارگر، هیچ کاری گم یا دو بار انجام نمی‌شود (`NFR-05`). |
 | نشانی webhook | نشانی webhook هر تیم گیرنده، همراه با کد آن تیم، در تنظیمات سرویس است و در پایگاه داده نیست. | نشانی‌ها کم‌اند، به‌ندرت عوض می‌شوند و در درخواست هر تیم اعلام می‌شوند (`DE-14`). |
 | قاعده‌های تقلب | تعریف قاعده‌ها، آستانه‌ها و مجموعه‌های A و B در تنظیمات نسخه‌دار سرویس است و پایگاه داده فقط کد، نسخه و مقدار سنجیده‌شده هر پرچم را دارد. | قاعده‌ها همراه کد تغییر می‌کنند و ویرایش آن‌ها هنگام اجرا لازم نیست. |
-| پاک‌سازی داده | متن، امتیاز و نسخه‌های نظر `deleted` یا نظر `hidden` قطعی، و فایل‌ها، ردیف‌های `s5a_media_variant`، `phash` و فراداده رسانه `deleted` یا `hidden`، حداکثر پس از ۳۰ روز پاک می‌شوند (`NFR-09`). ردیف `s5a_media`، شناسه و وضعیت نظر و مجوز مصرف‌شده باقی می‌مانند. هر رخداد و ردیف‌های ارسال آن ۳۰ روز پس از تحویل به همه گیرنده‌ها، و در هر حال ۹۰ روز پس از ساخت، حذف می‌شود. | داده شخصی، از جمله متن گزارش آسیب در `payload` رخداد، بیش از نیاز نمی‌ماند؛ سقف ۹۰ روز برای گیرنده‌ای است که هیچ‌وقت پاسخ نمی‌دهد. با این حال، مجوز قدیمی دوباره قابل استفاده نمی‌شود. |
+| پاک‌سازی داده | متن، امتیاز و نسخه‌های نظر `deleted` یا نظر `hidden` قطعی، و فایل‌ها، ردیف‌های `s5a_media_variant` و `s5a_panorama_view`، `phash` و فراداده رسانه `deleted` یا `hidden`، حداکثر پس از ۳۰ روز پاک می‌شوند (`NFR-09`). ردیف `s5a_media`، شناسه و وضعیت نظر و مجوز مصرف‌شده باقی می‌مانند. هر رخداد و ردیف‌های ارسال آن ۳۰ روز پس از تحویل به همه گیرنده‌ها، و در هر حال ۹۰ روز پس از ساخت، حذف می‌شود. | داده شخصی، از جمله متن گزارش آسیب در `payload` رخداد، بیش از نیاز نمی‌ماند؛ سقف ۹۰ روز برای گیرنده‌ای است که هیچ‌وقت پاسخ نمی‌دهد. با این حال، مجوز قدیمی دوباره قابل استفاده نمی‌شود. |
 | ارسال رخداد | رخدادها در جدول خروجی ثبت و با درخواست POST به نشانی هر تیم فرستاده می‌شوند. | سند فاز ۴ خبر دادن به سرویس‌ها را با webhook تعریف کرده است؛ جدول خروجی تحویل حداقل یک‌بار را تضمین می‌کند. |
 | سطح نرمال | طراحی تا 3NF است. تنها استثنا `s5a_target_rating` است که از نظرها قابل محاسبه است. | امتیاز تا ۱۰۰ هدف در یک درخواست خواسته می‌شود و محاسبه هر بار آن از همه نظرها کند است. مقدار آن در همان تراکنش تغییر نظر به‌روز می‌شود. |
 | پشتیبان‌گیری | هر شب یک نسخه کامل با `pg_dump` گرفته و ۷ روز نگه داشته می‌شود. از ذخیره‌ساز فایل هم روزانه نسخه گرفته می‌شود. | حجم داده کم است و از دست رفتن حداکثر یک روز داده در محیط درس پذیرفتنی است. |
 
 **موارد باز:**
 
-- `OQ-02`: مالک گزارش آسیب (S5A یا S7) هنوز مشخص نیست. اگر S7 مالک باشد، `s5a_damage_report`، `s5a_damage_report_media` و ستون `damage_report_id` در `s5a_moderation_case` حذف می‌شوند.
+- `OQ-02`: سند S7 گزارش خام را از S5 و تصمیم درباره وضعیت اثر را از S7 می‌داند، ولی مربی هنوز تأیید نکرده است. اگر S7 مالک باشد، `s5a_damage_report`، `s5a_damage_report_media` و ستون `damage_report_id` در `s5a_moderation_case` حذف می‌شوند.
 - `OQ-01`: مالک ویژگی‌های مکان (S5A یا C1) هنوز مشخص نیست. اگر C1 مالک باشد، `s5a_place_attribute` و `s5a_attribute_answer` حذف می‌شوند.
+- `OQ-05`: فیلدهای `s5a_panorama_view` پیشنهاد S5A است و منتظر تأیید S8A و S8B است.
 - `OQ-08`: مدت نگهداری `s5a_consumed_license` و `s5a_moderation_decision` هنوز مشخص نیست.
 - نوع شناسه کاربر در هسته سامانه `BIGINT` فرض شده است.
 
@@ -47,6 +48,7 @@ erDiagram
     s5a_media ||--o{ s5a_review_media : "attached in"
     s5a_media ||--o{ s5a_media_variant : "has versions"
     s5a_media ||--o| s5a_media_metadata : "has private data"
+    s5a_media ||--o| s5a_panorama_view : "viewed within"
     s5a_review ||--o{ s5a_review_revision : "edited from"
     s5a_review |o--o{ s5a_moderation_case : "judged in"
     s5a_media |o--o{ s5a_moderation_case : "judged in"
@@ -129,6 +131,14 @@ erDiagram
         timestamptz captured_at
         numeric latitude "private"
         numeric longitude "private"
+    }
+    s5a_panorama_view {
+        bigint media_id PK, FK
+        numeric yaw_min "degrees, -180 to 180"
+        numeric yaw_max "degrees, -180 to 180"
+        numeric pitch_min "degrees, -90 to 90"
+        numeric pitch_max "degrees, -90 to 90"
+        numeric heading "degrees from north, 0 to 360"
     }
     s5a_review_media {
         bigint id PK
@@ -235,7 +245,7 @@ erDiagram
 | `id` | `BIGINT` | کلید اصلی | شناسه ردیف |
 | `target_type` | `VARCHAR(10)` | غیرخالی؛ یکی از `place`، `trail`، `program` | نوع هدف |
 | `external_id` | `BIGINT` | غیرخالی؛ همراه با `target_type` یکتا | شناسه هدف در سرویس مالک: مکان در C1، مسیر در S4، برنامه در S3 |
-| `organizer_id` | `BIGINT` | اختیاری؛ فقط برای `program` | شناسه برگزارکننده در S3؛ روش دریافت آن در `OQ-04` باز است |
+| `organizer_id` | `BIGINT` | اختیاری؛ فقط برای `program` | شناسه برگزارکننده در S3؛ از `organizer_id` مجوز نظر S3 خوانده می‌شود (`N-04`) |
 
 **داده نمونه:**
 
@@ -341,7 +351,7 @@ erDiagram
 | `media_type` | `VARCHAR(10)` | غیرخالی؛ یکی از `image`، `panorama`، `audio` | نوع رسانه |
 | `mime_type` | `VARCHAR(50)` | غیرخالی | قالب فایل |
 | `size_bytes` | `BIGINT` | غیرخالی؛ بیشتر از صفر | حجم فایل به بایت |
-| `storage_key` | `VARCHAR(255)` | غیرخالی؛ یکتا | نشانی فایل اصلی در ذخیره‌ساز |
+| `storage_key` | `VARCHAR(255)` | غیرخالی؛ یکتا | نشانی فایل اصلی در ذخیره‌ساز؛ پس از پردازش بدون فراداده خصوصی است و برای S7، S8A و S8B به‌عنوان فایل کامل داده می‌شود (`FR-09.2`) |
 | `phash` | `BIGINT` | اختیاری؛ برای `audio` و پس از پاک‌سازی خالی | چکیده ادراکی ۶۴بیتی تصویر برای قاعده `R5` |
 | `status` | `VARCHAR(20)` | غیرخالی؛ یکی از `awaiting_upload`، `processing`، `ready`، `failed`، `expired`، `hidden`، `deleted` | وضعیت رسانه در مدل حالت |
 | `failure_reason` | `TEXT` | اختیاری؛ فقط برای `failed` | دلیل کلی شکست پردازش (`FR-02.13`) |
@@ -357,6 +367,7 @@ erDiagram
 | `1` | `305` | `S5A` | `image` | `image/jpeg` | `3481200` | `media/1/source` | `8110479632001234567` | `ready` | NULL | `1` | `3` | `2027-01-01T19:03:00+03:30` | `2027-01-01T19:02:00+03:30` |
 | `2` | `522` | `S5A` | `image` | `image/jpeg` | `2950144` | `media/2/source` | `8110479632001234565` | `ready` | NULL | `1` | `3` | `2027-01-02T20:29:00+03:30` | `2027-01-02T20:28:00+03:30` |
 | `3` | `305` | `S5A` | `image` | `image/png` | `1204880` | `media/3/source` | `-2214580071932004113` | `ready` | NULL | `1` | `3` | `2027-01-03T11:16:00+03:30` | `2027-01-03T11:15:00+03:30` |
+| `4` | `412` | `S8B` | `panorama` | `image/jpeg` | `31457280` | `media/4/source` | `5521904417730091822` | `ready` | NULL | `1` | `3` | `2027-01-04T10:01:00+03:30` | `2027-01-04T10:00:00+03:30` |
 
 #### `s5a_media_variant`
 
@@ -377,6 +388,7 @@ erDiagram
 | `1` | `1` | `thumbnail` | `media/1/thumbnail.webp` | `18240` |
 | `2` | `1` | `medium` | `media/1/medium.webp` | `214300` |
 | `3` | `3` | `thumbnail` | `media/3/thumbnail.webp` | `15980` |
+| `4` | `4` | `thumbnail` | `media/4/thumbnail.webp` | `12460` |
 
 #### `s5a_media_metadata`
 
@@ -395,6 +407,25 @@ erDiagram
 | --- | --- | --- | --- |
 | `1` | `2027-01-01T14:20:00+03:30` | `35.83721` | `51.42188` |
 | `2` | `2027-01-01T14:20:00+03:30` | NULL | NULL |
+
+#### `s5a_panorama_view`
+
+**توضیح کلی:** زاویه‌های هر پانوراما که پیش از پاک شدن فراداده از فایل خوانده می‌شوند (`FR-02.14`). فقط برای رسانه `panorama` ردیف دارد و به همین دلیل از `s5a_media` جداست. زاویه‌ای که در فایل نباشد خالی می‌ماند.
+
+| ستون | نوع | قید | توضیح |
+| --- | --- | --- | --- |
+| `media_id` | `BIGINT` | کلید اصلی؛ کلید خارجی به `s5a_media` | پانوراما |
+| `yaw_min` | `NUMERIC(6,2)` | اختیاری؛ بین ۱۸۰- و ۱۸۰ | کمترین زاویه افقی نسبت به مرکز تصویر، به درجه |
+| `yaw_max` | `NUMERIC(6,2)` | اختیاری؛ بین ۱۸۰- و ۱۸۰ | بیشترین زاویه افقی نسبت به مرکز تصویر، به درجه |
+| `pitch_min` | `NUMERIC(5,2)` | اختیاری؛ بین ۹۰- و ۹۰ | کمترین زاویه عمودی نسبت به افق، به درجه |
+| `pitch_max` | `NUMERIC(5,2)` | اختیاری؛ بین ۹۰- و ۹۰ | بیشترین زاویه عمودی نسبت به افق، به درجه |
+| `heading` | `NUMERIC(5,2)` | اختیاری؛ از ۰ تا کمتر از ۳۶۰ | جهت مرکز تصویر نسبت به شمال، ساعت‌گرد و به درجه |
+
+**داده نمونه:**
+
+| `media_id` | `yaw_min` | `yaw_max` | `pitch_min` | `pitch_max` | `heading` |
+| --- | --- | --- | --- | --- | --- |
+| `4` | `-90.00` | `90.00` | `-35.00` | `35.00` | `145.50` |
 
 #### `s5a_review_media`
 
@@ -664,6 +695,10 @@ ALTER TABLE s5a_review ADD CONSTRAINT s5a_review_content
 -- s5a_moderation_decision: hiding and rejecting need a reason (FR-07.5)
 ALTER TABLE s5a_moderation_decision ADD CONSTRAINT s5a_moderation_decision_reason
     CHECK (decision NOT IN ('hide', 'reject') OR reason IS NOT NULL);
+
+-- s5a_panorama_view: each range goes from low to high; an empty angle is accepted
+ALTER TABLE s5a_panorama_view ADD CONSTRAINT s5a_panorama_view_ranges
+    CHECK (yaw_min <= yaw_max AND pitch_min <= pitch_max);
 ```
 
 <div dir="rtl">
@@ -697,7 +732,7 @@ ALTER TABLE s5a_moderation_decision ADD CONSTRAINT s5a_moderation_decision_reaso
 
 ## ۴. قرارداد و داده
 
-این جدول بر پایه پیش‌نویس عملیات‌هاست و پس از انتشار قرارداد با `contracts/s5a/openapi.yaml` تطبیق داده می‌شود. در قرارداد، `target_id` شناسه هدف در سرویس مالک است (`s5a_target.external_id`) و نه شناسه داخلی S5A.
+این جدول با نسخه `0.1.0` قرارداد (`contracts/s5a/openapi.yaml`) هماهنگ است. عملیات مربوط به نظر، ویژگی مکان، فهرست گزارش‌های کاربر و صف داوری هنوز در قرارداد نیستند، چون سرویس دیگری آن‌ها را نخواسته است. در قرارداد، `target_id` شناسه هدف در سرویس مالک است (`s5a_target.external_id`) و نه شناسه داخلی S5A.
 
 | عملیات | فیلد پاسخ | منبع در پایگاه داده |
 | --- | --- | --- |
@@ -711,20 +746,23 @@ ALTER TABLE s5a_moderation_decision ADD CONSTRAINT s5a_moderation_decision_reaso
 | `listReviews` | `media[].variants[].url` | نشانی ساخته‌شده از `s5a_media_variant.storage_key` |
 | `createMedia` | `id`، `status` | ستون‌های هم‌نام در `s5a_media` |
 | `createMedia` | `upload_url` | نشانی امضاشده موقت، ساخته‌شده از `s5a_media.storage_key` |
-| `getMedia` | `id`، `media_type`، `status`، `failure_reason`، `created_at` | ستون‌های هم‌نام در `s5a_media` |
-| `getMedia` | `variants[].kind`، `variants[].url` | `s5a_media_variant.kind` و نشانی ساخته‌شده از `s5a_media_variant.storage_key` |
+| `completeMediaUpload`، `getMedia` | `id`، `owner_id`، `client_service`، `media_type`، `status`، `status_version`، `failure_reason`، `created_at` | ستون‌های هم‌نام در `s5a_media` |
+| `completeMediaUpload`، `getMedia` | `variants[].kind`، `variants[].url` | `s5a_media_variant.kind` و نشانی ساخته‌شده از `s5a_media_variant.storage_key` |
+| `completeMediaUpload`، `getMedia` | `variants[]` با `kind` برابر `original` | نشانی ساخته‌شده از `s5a_media.storage_key`؛ فقط برای بارگذارنده و سرویس صاحب رسانه |
+| `completeMediaUpload`، `getMedia` | `panorama` و زاویه‌های آن | ستون‌های هم‌نام در `s5a_panorama_view`؛ برای رسانه دیگر `null` |
 | `getOrganizerRating` | `organizer_id` | `s5a_target.organizer_id` |
 | `getOrganizerRating` | `average`، `review_count` | محاسبه از `s5a_target_rating` همه برنامه‌های همان `organizer_id` |
 | `listPlaceAttributes` | `place_id`، `code`، `title` | `s5a_target.external_id`، `s5a_place_attribute.code`، `s5a_place_attribute.title` |
 | `listPlaceAttributes` | `value`، `answer_count` | محاسبه از `s5a_attribute_answer.answer` |
 | `listMyDamageReports` | `id`، `heritage_site_id`، `status`، `created_at` | ستون‌های هم‌نام در `s5a_damage_report` |
 | `listMyDamageReports` | `reject_reason` | `s5a_damage_report.s7_reject_reason` یا `s5a_moderation_decision.reason` از راه پرونده گزارش |
+| `answerDamageReport` | `status`، `reject_reason` | `s5a_damage_report.status`، `s5a_damage_report.s7_reject_reason` |
 | `listModerationCases` | `id`، `trigger_type`، `queued_at` | ستون‌های هم‌نام در `s5a_moderation_case` |
 | `listModerationCases` | `content_type`، `content_id` | ستون غیرخالی از `review_id`، `media_id` و `damage_report_id` در `s5a_moderation_case` |
 | `listModerationCases` | `flags[].rule_code`، `flags[].measured_value` | ستون‌های هم‌نام در `s5a_fraud_flag` |
 | `listModerationCases` | `reports[].reason` | `s5a_review_report.reason` |
 | همه webhookها | `event_id`، `occurred_at` | `s5a_outbox_event.id`، `s5a_outbox_event.created_at` |
-| `contentRemoved` (webhook) | `content_type`، `content_id`، `target_type`، `target_id`، `status`، `status_version`، `reason` | `s5a_outbox_event.payload`، از `s5a_review` یا `s5a_media` و `s5a_target` |
+| `contentRemoved` (webhook) | `content_type`، `content_id`، `target_type`، `target_id`، `status`، `status_version`، `reason` | `s5a_outbox_event.payload`، از `s5a_review` یا `s5a_media` و `s5a_target`؛ هدف فقط برای نظر است و قرارداد `0.1.0` فقط رسانه را دارد |
 | `mediaProcessed` (webhook) | `media_id`، `client_service`، `status`، `status_version` | `s5a_outbox_event.payload`، از `s5a_media` |
 | `damageReported` (webhook) | `report_id`، `heritage_site_id`، `description`، `media_ids` | `s5a_outbox_event.payload`، از `s5a_damage_report` و `s5a_damage_report_media` |
 
