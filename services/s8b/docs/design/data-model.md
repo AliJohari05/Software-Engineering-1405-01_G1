@@ -141,7 +141,7 @@ erDiagram
         bigint scene_id FK "NOT NULL"
         varchar provider_code "NOT NULL: C1 | C2 | S1 | S4 | S6 | S7"
         varchar resource_type "NOT NULL"
-        bigint external_id "NOT NULL, ID in provider service (no FK)"
+        varchar external_id "NOT NULL, ID in provider service (no FK)"
         varchar usage_role "NOT NULL: primary_subject | active_layer | then_and_now | route | annotation"
         timestamptz created_at "NOT NULL"
     }
@@ -161,7 +161,7 @@ erDiagram
         varchar provider_code "NOT NULL: S1 | S4 | S6 | S7"
         varchar event_type "NOT NULL: updated | deleted | hidden"
         varchar resource_type "NOT NULL"
-        bigint external_id "NOT NULL"
+        varchar external_id "NOT NULL"
         timestamptz received_at "NOT NULL"
     }
 
@@ -403,7 +403,7 @@ erDiagram
 | `scene_id` | `BIGINT` | غیرخالی؛ کلید خارجی به `s8b_scene` | صحنه ارجاع‌دهنده |
 | `provider_code` | `VARCHAR` | غیرخالی | کد سرویس مالک: `C1`, `C2`, `S1`, `S4`, `S6`, `S7` |
 | `resource_type` | `VARCHAR` | غیرخالی | نوع موجودیت در سرویس مبدا (مانند `heritage_site`, `map_layer`) |
-| `external_id` | `BIGINT` | غیرخالی | شناسه موجودیت در سرویس مالک (بدون FK) |
+| `external_id` | `VARCHAR` | غیرخالی | شناسه موجودیت در سرویس مالک (بدون FK) |
 | `usage_role` | `VARCHAR` | غیرخالی | نقش در صحنه: `primary_subject`, `active_layer`, `then_and_now`, `route`, `annotation` |
 | `created_at` | `TIMESTAMPTZ` | غیرخالی | زمان ثبت ارجاع |
 
@@ -450,7 +450,7 @@ erDiagram
 | `provider_code` | `VARCHAR` | غیرخالی | کد سرویس فرستنده: `S1`, `S4`, `S6`, `S7` |
 | `event_type` | `VARCHAR` | غیرخالی | نوع رخداد: `updated`, `deleted`, `hidden` |
 | `resource_type` | `VARCHAR` | غیرخالی | نوع موجودیت تغییریافته |
-| `external_id` | `BIGINT` | غیرخالی | شناسه موجودیت تغییریافته در سرویس مبدا |
+| `external_id` | `VARCHAR` | غیرخالی | شناسه موجودیت تغییریافته در سرویس مبدا |
 | `received_at` | `TIMESTAMPTZ` | غیرخالی | زمان دریافت رخداد |
 
 **داده نمونه:**
