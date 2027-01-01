@@ -1,7 +1,7 @@
 ---
 team: S5A      # filled in by the course staff
 doc: srs
-version: "1.3"      # 1.0 is the Phase 3 document; every later change raises it (section 11)
+version: "1.4"      # 1.0 is the Phase 3 document; every later change raises it (section 11)
 ---
 
 # Software Requirements Specification — S5A Reviews, Media & Trust
@@ -376,7 +376,7 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 
 **Main flow**
 
-1. S1 or S2 sends a list of up to 100 target types and IDs.
+1. S1 or S2 sends one target type and a list of up to 100 IDs of that type.
 2. The service returns the score and public review count of each target.
 
 **Exception flows**
@@ -388,7 +388,7 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 
 1. Given 40 places of which 30 have reviews, when S2 asks, then 40 rows are returned and 10 have an empty score and count zero (2a).
 2. Given a list of 101, when S2 sends it, then it is rejected with 400 and the maximum size (1a).
-3. Given the same 40 from an authorized S1, then the same response is returned.
+3. Given the same 40 from S1, then the same response is returned.
 4. Given an unknown target type or malformed ID the request is rejected; a well-formed ID unknown to S5A returns "existence not verified" without a score, while a verified target without reviews has count zero (AS-02).
 
 ### US-09: Upload media for another service
@@ -449,9 +449,9 @@ The 13 stories cover the three work areas: reviews and ratings (`US-01`, `US-03`
 
 **Acceptance criteria**
 
-1. Given a published review, when a moderator hides it, then within 60 seconds an event with the review ID, type "review" and target ID is sent to each registered webhook.
+1. Given a published review, when a moderator hides it, then within 60 seconds an event with the review ID, type "review" and target ID is sent to the webhook of each consumer of review events.
 2. Given a consumer webhook is down for 10 minutes and 20 items are hidden, when it returns, then all 20 events are delivered within 2 minutes (2a).
-3. Given review deletion, media hiding and media deletion, then each produces an event for all five consumers.
+3. Given review deletion, media hiding and media deletion, then each produces an event only for its receivers in FR-10.1: a media of S8B is announced to S8B and not to S8A, and a photo of a damage report sent to S7 is announced to S7.
 4. Given an integration test, when a consumer receives the event it removes the content; redelivery or an old version changes nothing.
 5. Given a delayed event, then a direct status request does not show the removed content.
 
@@ -1212,11 +1212,11 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | WHEN an authenticated S1 or S2 sends a list of up to 100 targets, the service SHALL return the public score and review count of each (an invalid type or ID format rejects the request; a well-formed unverified ID is returned with that status and no score, AS-02). |
+| Description | WHEN a caller such as S1 or S2 sends a target type and a list of up to 100 target IDs of that type, the service SHALL return the public score and review count of each (an invalid type or ID format rejects the request; a well-formed unverified ID is returned with that status and no score, AS-02). |
 | Trigger | Service request |
-| Preconditions | The requesting service is authenticated. |
+| Preconditions | None; scores are public (NFR-07). |
 | Postconditions | No data changes. |
-| Inputs | List of target types and IDs |
+| Inputs | One target type and a list of IDs |
 | Outputs | Score and count per target |
 | Priority | Must |
 | Verification | Test: both services, 100 and 101 targets, invalid type, unverified target |
@@ -1310,14 +1310,14 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | WHEN a review or media is hidden or deleted, the service SHALL send a content-removed event by HTTP POST to the registered webhooks of S1, S2, S4, S7 and S8. |
+| Description | WHEN a review or media is hidden or deleted, the service SHALL send a content-removed event by HTTP POST to the registered webhook of each receiver: for a review and for a media attached to a review, S1, S2 and S4; for a media uploaded for another service, its owner service (S4, S7 or S8); for a photo of a damage report already sent to S7, S7. |
 | Trigger | State change |
 | Preconditions | — |
 | Postconditions | The event is in the outbox. |
 | Inputs | Unique event ID, content type and ID, target, new status, general cause, time and status version |
 | Outputs | Event |
 | Priority | Must |
-| Verification | Test: four combinations of delete and hide of review and media, delivery to five consumers |
+| Verification | Test: four combinations of delete and hide of review and media; each receiver gets its events and no other service does |
 | Related story | US-04, US-10 |
 
 ### FR-10.2: Guaranteed event delivery
@@ -1338,9 +1338,9 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Field | Value |
 | --- | --- |
-| Description | WHEN an authenticated S3 requests an organizer reputation, the service SHALL pool all public reviews of all programs of that organizer into one set and apply the DE-01 Bayesian formula once to that set. |
+| Description | WHEN a caller such as S3 requests an organizer reputation, the service SHALL pool all public reviews of all programs of that organizer into one set and apply the DE-01 Bayesian formula once to that set. |
 | Trigger | S3 request |
-| Preconditions | S3 is authenticated; the organizer of each program is known from the review license (N-04). |
+| Preconditions | No authentication is needed, because the reputation is public (NFR-07); the organizer of each program is known from the review license (N-04). |
 | Postconditions | — |
 | Inputs | Organizer ID |
 | Outputs | Reputation = (C × m + sum of pooled ratings) / (C + n), with C = 5, n the number of pooled reviews and m the mean rating of all public reviews of all programs (of every organizer); count n. Empty and zero when n = 0, also for an organizer not yet known to S5A |
@@ -1624,10 +1624,10 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 
 | Role | Access |
 | --- | --- |
-| Reader (even without login) | Read public reviews, target scores and URLs of ready public versions; no full files of S7 and S8 media, private metadata, previous versions, queue or private moderation decisions. |
+| Reader (even without login) | Read public reviews, target scores, organizer reputation and URLs of ready public versions; no full files of S7 and S8 media, private metadata, previous versions, queue or private moderation decisions. |
 | Traveler (logged in) | Reader access; submit a review with a license; edit and delete own reviews; report reviews; upload, view status of and delete own media; appeal once on own review; submit and view own damage reports (OQ-02); answer attributes (OQ-01). |
 | Moderator | Read the queue and moderation details, previous review versions and private media metadata; approve, hide and dismiss reports; moderate damage reports (conditional); record decision reasons. The role alone does not allow editing others' reviews. |
-| Authenticated services (limited scope) | Read public reviews and media: S1, S2, S3, S4 (proposed); bulk scores: S1, S2; reputation: S3; upload, status and deletion of own media: S4, S7, S8; full file of own media: S7, S8; damage report answer: S7 only (OQ-02); confirmed attributes: S1 and Facilities & Transportation (OQ-01). None has access to private metadata or previous versions. |
+| Authenticated services (limited scope) | Read public reviews and media: S1, S2, S3, S4 (proposed); scores and reputation: as a reader; upload, status and deletion of own media: S4, S7, S8; full file of own media: S7, S8; damage report answer: S7 only (OQ-02); confirmed attributes: S1 and Facilities & Transportation (OQ-01). None has access to private metadata or previous versions. |
 | No unauthorized role | No right to read private data, edit others' reviews, reassign others' media or make moderation decisions; requests needing authentication without credentials are rejected. |
 
 ### Proposed data retention policy (NFR-08, NFR-09, DE-13)
@@ -1652,6 +1652,8 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 | N-06 | C1 | Confirm that a place ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
 | N-07 | S4 | Confirm that a trail ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
 | N-08 | S3 | Confirm that a program ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
+
+N-09 to N-13 were removed in version 1.3, and their IDs are not used again.
 
 User ID, moderator role and service credentials come from the shared authentication service of the core system (`AS-03`). It has no service code in the catalog, so it is not listed in the table; without it, requests that need login are rejected (fail-closed).
 
@@ -1730,3 +1732,4 @@ The constraints `NFR-10` and `NFR-11` come from the Phase 2 description and the 
 | 1.1 | Webhooks instead of a message bus (US-04, US-09, US-10, US-12, FR-09.1, FR-10.1, FR-10.2, FR-12.3, NFR-06, AS-04, DE-14, N-05); page-based lists (US-05, FR-05.1, FR-07.1); event receivers added to the needs table (N-09 to N-13); OQ-06 and OQ-07 clarified; organizer reputation formula (US-11, FR-11.1, DE-01); EXIF removed from originals (US-02, FR-02.6); media attached only on submit or edit (FR-02.11, FR-03.1); background target check (N-06 to N-08); OQ-03 and OQ-05 updated | Phase 4 common rules and team review |
 | 1.2 | Full file for the media owner (US-09, FR-02.4, FR-09.2, NFR-07); panorama view angles (US-09, FR-02.6, FR-02.14); damage report event carries media IDs (US-12, FR-12.3); no separate "not available" state for organizer reputation (US-11, FR-11.1); S8 means S8A and S8B (DE-14); OQ-02, OQ-03 and OQ-05 updated, OQ-04 answered | Requests of other teams in Phase 4 |
 | 1.3 | N-09 to N-13 removed from the needs table and the traceability matrix (US-04, US-10): each consumer gives its webhook address in its own request (DE-14), and the receivers are listed in the contract | Team review in Phase 4 |
+| 1.4 | Receivers of each content-removed event (US-10, FR-10.1); one target type in each bulk score request (US-08, FR-08.1); scores and organizer reputation readable without authentication (US-08, FR-08.1, FR-11.1, NFR-07); note on the removed N-09 to N-13 | Review of the SRS against contract 0.1.0 |
