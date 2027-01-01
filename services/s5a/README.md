@@ -18,15 +18,6 @@ The section above is generated from the catalog. The sections below are maintain
 
 `S5A` is designed as the shared layer for user-generated content: reviews and ratings, media, and trust (fraud detection and moderation). It helps travelers and the other services decide based on experiences they can trust. The planned service verifies attendance licenses issued by other services, processes media without exposing private metadata in public versions, and checks suspicious content through rule-based fraud detection and human moderation.
 
-## Team members
-
-| GitHub username |
-| --- |
-| [@avamoiii](https://github.com/avamoiii) |
-| [@AmirmahdiGolahmar](https://github.com/AmirmahdiGolahmar) |
-| [@AliJohari05](https://github.com/AliJohari05) |
-| [@mreza127](https://github.com/mreza127) |
-
 ## Service boundary
 
 | Part | Items |
