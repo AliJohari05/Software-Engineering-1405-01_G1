@@ -1,7 +1,7 @@
 ---
 team: S5A      # filled in by the course staff
 doc: srs
-version: "1.2"      # 1.0 is the Phase 3 document; every later change raises it (section 11)
+version: "1.3"      # 1.0 is the Phase 3 document; every later change raises it (section 11)
 ---
 
 # Software Requirements Specification — S5A Reviews, Media & Trust
@@ -1652,11 +1652,6 @@ Main entity: Review. The state list is closed: published, pending moderation, re
 | N-06 | C1 | Confirm that a place ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
 | N-07 | S4 | Confirm that a trail ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
 | N-08 | S3 | Confirm that a program ID exists | In the background when a target ID is first received, not during the score request | US-08, FR-08.1, FR-08.2, AS-02 | The target is reported as existence not verified, separate from a target without reviews | New need |
-| N-09 | S1 | Webhook address that receives the content-removed event and removes the content | On every hide or delete of a review or media | US-04, US-10, FR-10.1, FR-10.2, NFR-06 | The event stays in the outbox and is sent again; the consumer ignores duplicates and older versions | Yes |
-| N-10 | S2 | Webhook address that receives the content-removed event and removes the content | On every hide or delete of a review or media | US-04, US-10, FR-10.1, FR-10.2, NFR-06 | The event stays in the outbox and is sent again; the consumer ignores duplicates and older versions | Yes |
-| N-11 | S4 | Webhook address that receives the content-removed event and removes the content | On every hide or delete of a review or media | US-04, US-10, FR-10.1, FR-10.2, NFR-06 | The event stays in the outbox and is sent again; the consumer ignores duplicates and older versions | Yes |
-| N-12 | S7 | Webhook address that receives the content-removed event and removes the content | On every hide or delete of a review or media | US-04, US-10, FR-10.1, FR-10.2, NFR-06 | The event stays in the outbox and is sent again; the consumer ignores duplicates and older versions | Yes |
-| N-13 | S8 | Webhook address that receives the content-removed event and removes the content | On every hide or delete of a review or media | US-04, US-10, FR-10.1, FR-10.2, NFR-06 | The event stays in the outbox and is sent again; the consumer ignores duplicates and older versions | Yes |
 
 User ID, moderator role and service credentials come from the shared authentication service of the core system (`AS-03`). It has no service code in the catalog, so it is not listed in the table; without it, requests that need login are rejected (fail-closed).
 
@@ -1667,13 +1662,13 @@ User ID, moderator role and service credentials come from the shared authenticat
 | US-01 | Phase 2 (review license); Booking.com; SnappFood; User 1; User 2 | FR-01.1 to FR-01.10, FR-05.4 | NFR-01, NFR-05, NFR-12 | N-01, N-02, N-03 |
 | US-02 | Phase 2 (media); Google Maps; User 1 | FR-01.6, FR-02.1 to FR-02.4, FR-02.6 to FR-02.13 | NFR-04, NFR-05, NFR-08, NFR-10, NFR-12 | — |
 | US-03 | Google Maps; User 1 | FR-01.4, FR-03.1 to FR-03.4, FR-05.4 | NFR-07 | — |
-| US-04 | Google Maps; Phase 2 (hiding and removal event) | FR-03.3, FR-04.1, FR-05.4, FR-10.1 | NFR-07, NFR-09 | N-09, N-10, N-11, N-12, N-13 |
+| US-04 | Google Maps; Phase 2 (hiding and removal event) | FR-03.3, FR-04.1, FR-05.4, FR-10.1 | NFR-07, NFR-09 | — |
 | US-05 | Phase 2 (place scores); Booking.com | FR-05.1, FR-05.2, FR-05.3, FR-08.2, FR-09.2 | NFR-03 | — |
 | US-06 | Google Maps; Phase 2 (moderation queue); User 1 | FR-06.1 to FR-06.3 | NFR-07 | — |
 | US-07 | Phase 2 (human moderation); User 2 | FR-02.7, FR-03.2, FR-05.4, FR-07.1 to FR-07.7, FR-12.5 | NFR-07, NFR-09 | — |
 | US-08 | Phase 2 (scores for S1 and S2); course example | FR-05.2, FR-08.1 to FR-08.3 | NFR-02 | N-06, N-07, N-08 |
 | US-09 | Phase 2 (media agreement with S4, S7, S8) | FR-02.1 to FR-02.5, FR-02.8, FR-02.12 to FR-02.14, FR-09.1 to FR-09.4, FR-10.2 | NFR-04, NFR-06, NFR-07 | — |
-| US-10 | Phase 2 (hiding and removal event) | FR-04.1, FR-07.7, FR-09.4, FR-10.1, FR-10.2 | NFR-06 | N-09, N-10, N-11, N-12, N-13 |
+| US-10 | Phase 2 (hiding and removal event) | FR-04.1, FR-07.7, FR-09.4, FR-10.1, FR-10.2 | NFR-06 | — |
 | US-11 | Phase 2 (organizer reputation for S3) | FR-11.1 | NFR-07 | N-04 |
 | US-12 | Phase 2 (damage reports to S7) | FR-10.2, FR-12.1 to FR-12.5 | NFR-06, NFR-07 | N-05 |
 | US-13 | Phase 2 (place attributes); Google Maps | FR-13.1 to FR-13.4 | NFR-07 | — |
@@ -1734,3 +1729,4 @@ The constraints `NFR-10` and `NFR-11` come from the Phase 2 description and the 
 | 1.0 | Baseline from the Phase 3 document | — |
 | 1.1 | Webhooks instead of a message bus (US-04, US-09, US-10, US-12, FR-09.1, FR-10.1, FR-10.2, FR-12.3, NFR-06, AS-04, DE-14, N-05); page-based lists (US-05, FR-05.1, FR-07.1); event receivers added to the needs table (N-09 to N-13); OQ-06 and OQ-07 clarified; organizer reputation formula (US-11, FR-11.1, DE-01); EXIF removed from originals (US-02, FR-02.6); media attached only on submit or edit (FR-02.11, FR-03.1); background target check (N-06 to N-08); OQ-03 and OQ-05 updated | Phase 4 common rules and team review |
 | 1.2 | Full file for the media owner (US-09, FR-02.4, FR-09.2, NFR-07); panorama view angles (US-09, FR-02.6, FR-02.14); damage report event carries media IDs (US-12, FR-12.3); no separate "not available" state for organizer reputation (US-11, FR-11.1); S8 means S8A and S8B (DE-14); OQ-02, OQ-03 and OQ-05 updated, OQ-04 answered | Requests of other teams in Phase 4 |
+| 1.3 | N-09 to N-13 removed from the needs table and the traceability matrix (US-04, US-10): each consumer gives its webhook address in its own request (DE-14), and the receivers are listed in the contract | Team review in Phase 4 |
