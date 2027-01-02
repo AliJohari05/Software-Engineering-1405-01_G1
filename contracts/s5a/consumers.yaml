@@ -1,0 +1,24 @@
+# Draft consumers from documented cross-service needs. Not proof of acceptance.
+# Add `issues: [<actual GitHub issue numbers>]` only after verifying the links.
+# No webhook endpoint or subscription is assumed without an explicit request/confirmation.
+consumers:
+- team: S1
+  needs:
+  - S1:N-10
+- team: S2
+  needs:
+  - S2:N-06
+- team: S3
+  needs:
+  - S3:N-03
+- team: S7
+  needs:
+  - S7:N-03
+  - S7:N-04
+- team: S8A
+  needs:
+  - S8A:N-05
+  - S8A:N-08
+- team: S8B
+  needs:
+  - S8B:N-05

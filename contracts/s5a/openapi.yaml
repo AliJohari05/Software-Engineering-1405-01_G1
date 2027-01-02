@@ -1,0 +1,919 @@
+openapi: 3.1.0
+info:
+  title: S5A Reviews, Media & Trust
+  version: 0.1.0
+  description: Public ratings, media files and heritage damage reports for other services. Targets such as places,
+    programs and heritage sites are owned by other services; this contract holds only their IDs. It covers only
+    what other services asked for; writing, reading and moderating reviews are not part of it. Version 0.1.0 is
+    a draft offer, not evidence of agreement with consumers. Unconfirmed consumer-specific format and ownership
+    decisions are tracked in CHANGELOG.md; no response is presumed.
+tags:
+- name: ratings
+  description: Ratings computed from public reviews
+- name: media
+  description: Upload, status and files of images, panoramas and audio
+- name: removed-content
+  description: Reviews and media that were hidden or deleted
+- name: damage-reports
+  description: Damage reports on heritage sites
+paths:
+  /ratings:
+    get:
+      operationId: listRatings
+      summary: Ratings of up to 100 targets (S1:N-10, S2:N-06)
+      description: 'Returns one item per requested target, preserving request order before pagination. At most
+        100 IDs of one target_type are accepted; more than 100 are rejected with HTTP 400. Repeat target_id as
+        target_id=4821&target_id=4907. Set page_size=100 to receive all requested targets in one page. Performance
+        target (NFR-02): with 50 concurrent callers requesting 100 targets, the 95th percentile of successful
+        response times is below 500 ms; valid-request errors are measured separately.'
+      tags:
+      - ratings
+      parameters:
+      - name: target_type
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/TargetType'
+      - name: target_id
+        in: query
+        required: true
+        description: IDs of the targets in their owner service, such as the place ID in C1
+        style: form
+        explode: true
+        schema:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: integer
+            format: int64
+      - $ref: ../_shared/components.yaml#/components/parameters/Page
+      - $ref: ../_shared/components.yaml#/components/parameters/PageSize
+      responses:
+        '200':
+          description: The ratings. average is null when a target has no public review; verified is false when
+            the owner service has not yet confirmed that the ID exists.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: ../_shared/components.yaml#/components/schemas/Page
+                - type: object
+                  properties:
+                    results:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Rating'
+              example:
+                count: 2
+                next: null
+                previous: null
+                results:
+                - target_type: place
+                  target_id: 4821
+                  verified: true
+                  average: 4.3
+                  review_count: 27
+                - target_type: place
+                  target_id: 4907
+                  verified: true
+                  average: null
+                  review_count: 0
+        '400':
+          $ref: ../_shared/components.yaml#/components/responses/BadRequest
+  /organizers/{organizer_id}/rating:
+    get:
+      operationId: getOrganizerRating
+      summary: Rating of a program organizer (S3:N-03)
+      description: One Bayesian average over the public reviews of all programs of the organizer. An organizer
+        without any public review has average null and review_count 0. S5A learns organizers only from the review
+        permits of S3 and cannot tell a new organizer from a wrong ID, so an unknown ID gets the same answer;
+        whether an organizer exists is known by S3.
+      tags:
+      - ratings
+      parameters:
+      - name: organizer_id
+        in: path
+        required: true
+        description: ID of the organizer in S3
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: The rating
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizerRating'
+              example:
+                organizer_id: 2
+                average: 4.6
+                review_count: 12
+        '400':
+          $ref: ../_shared/components.yaml#/components/responses/BadRequest
+  /media:
+    post:
+      operationId: createMedia
+      summary: Start an upload (S7:N-03, S8A:N-05, S8B:N-05)
+      description: 'Returns the media ID and a temporary URL. The client sends the file to upload_url with PUT
+        within 15 minutes, then calls completeMediaUpload. Limits are 15 MB for an image (JPEG, PNG, WebP), 50
+        MB for a panorama (JPEG, PNG, WebP) and 20 MB for audio (MP3, M4A, OGG). Documents and maps are uploaded
+        as images; PDF is not accepted. The client_service value is a claimed target only: the server MUST authenticate
+        the calling service independently and authorize it to upload for that team and user; the request field
+        alone confers no authority. The exact service-to-service credential mechanism remains pending course-wide
+        agreement.'
+      tags:
+      - media
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaInput'
+            example:
+              client_service: S8B
+              media_type: panorama
+              mime_type: image/jpeg
+              size_bytes: 31457280
+      responses:
+        '201':
+          description: The upload can start.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaUpload'
+              example:
+                id: 88
+                status: awaiting_upload
+                upload_url: https://storage.example.com/media/88/source?signature=sample
+        '400':
+          $ref: ../_shared/components.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../_shared/components.yaml#/components/responses/Unauthorized
+  /media/{media_id}/complete:
+    post:
+      operationId: completeMediaUpload
+      summary: Confirm that the file was uploaded (S7:N-03, S8A:N-05, S8B:N-05)
+      description: Starts the background processing. The result is sent with the mediaProcessed webhook and can
+        be read with getMedia. An upload that is not confirmed within 60 minutes expires.
+      tags:
+      - media
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: The media, now in processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+              example:
+                id: 88
+                owner_id: 305
+                client_service: S8B
+                media_type: panorama
+                status: processing
+                status_version: 2
+                failure_reason: null
+                created_at: '2027-01-04T10:00:00+03:30'
+                variants: []
+                panorama: null
+        '400':
+          $ref: ../_shared/components.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../_shared/components.yaml#/components/responses/Unauthorized
+        '403':
+          $ref: ../_shared/components.yaml#/components/responses/Forbidden
+        '404':
+          $ref: ../_shared/components.yaml#/components/responses/NotFound
+  /media/{media_id}:
+    get:
+      operationId: getMedia
+      summary: Status and files of one media (S7:N-03, S8A:N-05, S8B:N-05)
+      description: A media can be used only when its status is ready; in every other status variants is empty.
+        Anyone can read the thumbnail, medium and compressed_audio variants of a ready media; for other callers
+        than those below the original variant is left out of variants. The original variant, and the status of
+        a media that is not ready, are returned only to its owner and to the team named in client_service; for
+        other callers such a media is answered with 404. The fields owner_id, client_service and failure_reason
+        are also left out for other callers. Consumers keep the media ID and not the URLs, because a URL may change.
+        The capture location is private and is never returned. Access to original objects MUST be enforced when
+        the URL is redeemed, not merely when this API response is created. Revoked, hidden or deleted media must
+        no longer be retrievable through previously issued URLs.
+      tags:
+      - media
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: The media
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+              examples:
+                ownerPanorama:
+                  summary: A ready panorama, as its owner or S8B sees it
+                  value:
+                    id: 88
+                    owner_id: 305
+                    client_service: S8B
+                    media_type: panorama
+                    status: ready
+                    status_version: 3
+                    failure_reason: null
+                    created_at: '2027-01-04T10:00:00+03:30'
+                    variants:
+                    - kind: thumbnail
+                      url: https://media.example.com/88/thumbnail.webp
+                    - kind: original
+                      url: https://media.example.com/88/original.jpg
+                    panorama:
+                      yaw_min: -90
+                      yaw_max: 90
+                      pitch_min: -35
+                      pitch_max: 35
+                      heading: 145.5
+                publicPanorama:
+                  summary: The same panorama, as any other caller sees it
+                  value:
+                    id: 88
+                    media_type: panorama
+                    status: ready
+                    status_version: 3
+                    created_at: '2027-01-04T10:00:00+03:30'
+                    variants:
+                    - kind: thumbnail
+                      url: https://media.example.com/88/thumbnail.webp
+                    panorama:
+                      yaw_min: -90
+                      yaw_max: 90
+                      pitch_min: -35
+                      pitch_max: 35
+                      heading: 145.5
+                hiddenImage:
+                  summary: An image hidden by a moderator, as its owner or S7 sees it; others get 404
+                  value:
+                    id: 91
+                    owner_id: 412
+                    client_service: S7
+                    media_type: image
+                    status: hidden
+                    status_version: 4
+                    failure_reason: null
+                    created_at: '2027-01-03T09:10:00+03:30'
+                    variants: []
+                    panorama: null
+        '404':
+          $ref: ../_shared/components.yaml#/components/responses/NotFound
+  /damage-reports/{report_id}/answer:
+    put:
+      operationId: answerDamageReport
+      summary: Record the decision of S7 on a damage report (S7:N-04)
+      description: Called only by S7 after its reviewer decides. The decision is final and is shown to the reporter;
+        repeating the call does not change it. The caller MUST be authenticated and authorized as S7; an ordinary
+        user bearer token does not by itself establish S7 identity. Ownership of raw damage reports is provisional
+        (OQ-02).
+      tags:
+      - damage-reports
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: report_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DamageReportAnswer'
+            example:
+              status: rejected
+              reject_reason: تصویر مربوط به این اثر نیست.
+      responses:
+        '200':
+          description: The recorded decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DamageReportAnswer'
+              example:
+                status: rejected
+                reject_reason: تصویر مربوط به این اثر نیست.
+        '400':
+          $ref: ../_shared/components.yaml#/components/responses/BadRequest
+        '401':
+          $ref: ../_shared/components.yaml#/components/responses/Unauthorized
+        '403':
+          $ref: ../_shared/components.yaml#/components/responses/Forbidden
+        '404':
+          $ref: ../_shared/components.yaml#/components/responses/NotFound
+webhooks:
+  mediaProcessed:
+    post:
+      operationId: mediaProcessed
+      summary: Processing of a media finished (S7:N-03, S8A:N-05, S8B:N-05)
+      description: Sent to the team named in client_service. Any 2xx confirms delivery; otherwise it is sent again.
+        A repeated message keeps its event_id. Ignore an event_id already received and a status_version older
+        than the last one. When status is failed, getMedia gives the failure_reason.
+      tags:
+      - media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MediaProcessed'
+            example:
+              event_id: 41
+              occurred_at: '2027-01-04T10:01:00+03:30'
+              media_id: 88
+              client_service: S8B
+              status: ready
+              status_version: 3
+      responses:
+        '200':
+          description: The receiving team got the message.
+  contentRemoved:
+    post:
+      operationId: contentRemoved
+      summary: A review or media was hidden or deleted (S8A:N-05, S8A:N-08, S8B:N-05)
+      description: S5A sends this POST only to the teams the content concerns, at the address each team gave in
+        its request. A review, or a media attached to a review, is announced to those of S1, S2 and S4 that asked
+        for this event. A media uploaded for another service is announced to the team named in its client_service,
+        and a photo of a damage report already sent to S7 is announced to S7. On hidden, stop showing the content;
+        on deleted, also delete the copies and files made from it. Ignore content that you do not hold. A failed
+        call to S5A never means that content was deleted. Delivery rules are those of mediaProcessed. The set
+        of registered receivers is derived from explicitly accepted requests with provided endpoints; no consumer
+        is assumed subscribed solely because it appears in the SRS. Transitions from public to pending_review
+        after editing and restorations after appeal are NOT covered by this draft event; consumers must not assume
+        this event is a complete review state feed. A future change requires consumer agreement.
+      tags:
+      - removed-content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentRemoved'
+            examples:
+              mediaHidden:
+                summary: A moderator hid a panorama of S8B
+                value:
+                  event_id: 57
+                  occurred_at: '2027-01-06T18:20:00+03:30'
+                  content_type: media
+                  content_id: 88
+                  status: hidden
+                  status_version: 4
+                  reason: moderation
+              reviewHidden:
+                summary: A moderator hid a review of a place
+                value:
+                  event_id: 1
+                  occurred_at: '2027-01-02T21:12:00+03:30'
+                  content_type: review
+                  content_id: 3
+                  target_type: place
+                  target_id: 4821
+                  status: hidden
+                  status_version: 2
+                  reason: moderation
+              reviewDeleted:
+                summary: The author deleted a review of a program
+                value:
+                  event_id: 61
+                  occurred_at: '2027-01-07T09:05:00+03:30'
+                  content_type: review
+                  content_id: 12
+                  target_type: program
+                  target_id: 11
+                  status: deleted
+                  status_version: 3
+                  reason: owner_request
+      responses:
+        '200':
+          description: The receiving team got the message.
+  damageReported:
+    post:
+      operationId: damageReported
+      summary: A new damage report for S7 (S7:N-04)
+      description: Sent once the report has no fraud flag or a moderator of S5A has approved it; a report rejected
+        by the moderator is never sent. S7 reads the photos with getMedia and sends its decision with answerDamageReport.
+        A repeated message keeps its event_id and report_id; ignore an event_id already received.
+      tags:
+      - damage-reports
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DamageReported'
+            example:
+              event_id: 60
+              occurred_at: '2027-01-03T11:20:00+03:30'
+              report_id: 1
+              heritage_site_id: 215
+              description: ترک تازه روی دیوار شمالی.
+              media_ids:
+              - 3
+      responses:
+        '200':
+          description: The receiving team got the message.
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: ../_shared/components.yaml#/components/securitySchemes/bearerAuth
+  parameters:
+    MediaId:
+      name: media_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  schemas:
+    TargetType:
+      description: place is owned by C1, trail by S4 and program by S3
+      type: string
+      enum:
+      - place
+      - trail
+      - program
+    Rating:
+      type: object
+      required:
+      - target_type
+      - target_id
+      - verified
+      - average
+      - review_count
+      properties:
+        target_type:
+          $ref: '#/components/schemas/TargetType'
+        target_id:
+          type: integer
+          format: int64
+        verified:
+          description: Whether the owner service confirmed that the ID exists
+          type: boolean
+        average:
+          description: Bayesian average from 1 to 5
+          type:
+          - number
+          - 'null'
+          minimum: 1
+          maximum: 5
+        review_count:
+          description: Number of public reviews
+          type: integer
+          minimum: 0
+      allOf:
+      - if:
+          properties:
+            verified:
+              const: false
+          required:
+          - verified
+        then:
+          properties:
+            average:
+              type: 'null'
+            review_count:
+              const: 0
+      - if:
+          properties:
+            review_count:
+              const: 0
+          required:
+          - review_count
+        then:
+          properties:
+            average:
+              type: 'null'
+    OrganizerRating:
+      type: object
+      required:
+      - organizer_id
+      - average
+      - review_count
+      properties:
+        organizer_id:
+          type: integer
+          format: int64
+        average:
+          description: Bayesian average from 1 to 5
+          type:
+          - number
+          - 'null'
+          minimum: 1
+          maximum: 5
+        review_count:
+          description: Number of public reviews of all programs of the organizer
+          type: integer
+          minimum: 0
+    ClientService:
+      description: Team for which the media is uploaded; it receives the mediaProcessed webhook
+      type: string
+      enum:
+      - S4
+      - S5A
+      - S7
+      - S8A
+      - S8B
+    MediaType:
+      type: string
+      enum:
+      - image
+      - panorama
+      - audio
+    MediaInput:
+      description: The allowed mime_type and the largest size_bytes depend on media_type.
+      type: object
+      required:
+      - client_service
+      - media_type
+      - mime_type
+      - size_bytes
+      properties:
+        client_service:
+          $ref: '#/components/schemas/ClientService'
+        media_type:
+          $ref: '#/components/schemas/MediaType'
+        mime_type:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          - image/webp
+          - audio/mpeg
+          - audio/mp4
+          - audio/ogg
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 52428800
+      allOf:
+      - if:
+          required:
+          - media_type
+          properties:
+            media_type:
+              const: image
+        then:
+          properties:
+            mime_type:
+              enum:
+              - image/jpeg
+              - image/png
+              - image/webp
+            size_bytes:
+              maximum: 15728640
+      - if:
+          required:
+          - media_type
+          properties:
+            media_type:
+              const: panorama
+        then:
+          properties:
+            mime_type:
+              enum:
+              - image/jpeg
+              - image/png
+              - image/webp
+            size_bytes:
+              maximum: 52428800
+      - if:
+          required:
+          - media_type
+          properties:
+            media_type:
+              const: audio
+        then:
+          properties:
+            mime_type:
+              enum:
+              - audio/mpeg
+              - audio/mp4
+              - audio/ogg
+            size_bytes:
+              maximum: 20971520
+    MediaUpload:
+      type: object
+      required:
+      - id
+      - status
+      - upload_url
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          const: awaiting_upload
+        upload_url:
+          type: string
+          format: uri
+    MediaVariant:
+      type: object
+      required:
+      - kind
+      - url
+      properties:
+        kind:
+          description: thumbnail is 320 px on the long side, for images and panoramas; medium is 1280 px, for
+            images; compressed_audio is 96 kbit/s OGG, for audio; these three are public. original is the full-size
+            file without private metadata, only for media of S7, S8A and S8B, and is returned only to the owner
+            and to the team named in client_service.
+          type: string
+          enum:
+          - thumbnail
+          - medium
+          - original
+          - compressed_audio
+        url:
+          type: string
+          format: uri
+    PanoramaView:
+      description: Angles in degrees, read from the uploaded file; a value missing in the file is null. yaw is
+        measured from the image centre, positive to the right; pitch from the horizon, positive upwards.
+      type: object
+      required:
+      - yaw_min
+      - yaw_max
+      - pitch_min
+      - pitch_max
+      - heading
+      properties:
+        yaw_min:
+          type:
+          - number
+          - 'null'
+          minimum: -180
+          maximum: 180
+        yaw_max:
+          type:
+          - number
+          - 'null'
+          minimum: -180
+          maximum: 180
+        pitch_min:
+          type:
+          - number
+          - 'null'
+          minimum: -90
+          maximum: 90
+        pitch_max:
+          type:
+          - number
+          - 'null'
+          minimum: -90
+          maximum: 90
+        heading:
+          description: Compass direction of the image centre, clockwise from north
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          exclusiveMaximum: 360
+    Media:
+      type: object
+      required:
+      - id
+      - media_type
+      - status
+      - status_version
+      - created_at
+      - variants
+      - panorama
+      properties:
+        id:
+          type: integer
+          format: int64
+        owner_id:
+          description: ID of the user who uploaded the file; only for the owner and the client_service team
+          type: integer
+          format: int64
+        client_service:
+          description: Team for which the media was uploaded; only for the owner and that team
+          allOf:
+          - $ref: '#/components/schemas/ClientService'
+        media_type:
+          $ref: '#/components/schemas/MediaType'
+        status:
+          type: string
+          enum:
+          - awaiting_upload
+          - processing
+          - ready
+          - failed
+          - expired
+          - hidden
+          - deleted
+        status_version:
+          description: Goes up by one with every status change
+          type: integer
+          minimum: 1
+        failure_reason:
+          description: General cause, set only when status is failed; only for the owner and the client_service
+            team
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        variants:
+          description: Files of a ready media; empty in every other status
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaVariant'
+        panorama:
+          description: Set only for a ready panorama
+          oneOf:
+          - $ref: '#/components/schemas/PanoramaView'
+          - type: 'null'
+    DamageReportAnswer:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - accepted
+          - rejected
+        reject_reason:
+          description: Required and not empty when status is rejected; null or left out when status is accepted
+          type:
+          - string
+          - 'null'
+      if:
+        required:
+        - status
+        properties:
+          status:
+            const: rejected
+      then:
+        required:
+        - reject_reason
+        properties:
+          reject_reason:
+            type: string
+            minLength: 1
+      else:
+        properties:
+          reject_reason:
+            type: 'null'
+    MediaProcessed:
+      type: object
+      required:
+      - event_id
+      - occurred_at
+      - media_id
+      - client_service
+      - status
+      - status_version
+      properties:
+        event_id:
+          type: integer
+          format: int64
+        occurred_at:
+          type: string
+          format: date-time
+        media_id:
+          type: integer
+          format: int64
+        client_service:
+          $ref: '#/components/schemas/ClientService'
+        status:
+          type: string
+          enum:
+          - ready
+          - failed
+        status_version:
+          type: integer
+          minimum: 1
+    ContentRemoved:
+      type: object
+      required:
+      - event_id
+      - occurred_at
+      - content_type
+      - content_id
+      - status
+      - status_version
+      - reason
+      properties:
+        event_id:
+          type: integer
+          format: int64
+        occurred_at:
+          type: string
+          format: date-time
+        content_type:
+          type: string
+          enum:
+          - review
+          - media
+        content_id:
+          description: ID of the review or media
+          type: integer
+          format: int64
+        target_type:
+          description: Type of the reviewed target; only for a review
+          allOf:
+          - $ref: '#/components/schemas/TargetType'
+        target_id:
+          description: ID of the reviewed target in its owner service; only for a review
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - hidden
+          - deleted
+        status_version:
+          type: integer
+          minimum: 1
+        reason:
+          description: moderation when status is hidden, owner_request when status is deleted
+          type: string
+          enum:
+          - moderation
+          - owner_request
+      allOf:
+      - if:
+          properties:
+            content_type:
+              const: review
+          required:
+          - content_type
+        then:
+          required:
+          - target_type
+          - target_id
+        else:
+          not:
+            anyOf:
+            - required:
+              - target_type
+            - required:
+              - target_id
+      - if:
+          properties:
+            status:
+              const: hidden
+          required:
+          - status
+        then:
+          properties:
+            reason:
+              const: moderation
+        else:
+          properties:
+            reason:
+              const: owner_request
+    DamageReported:
+      type: object
+      required:
+      - event_id
+      - occurred_at
+      - report_id
+      - heritage_site_id
+      - description
+      - media_ids
+      properties:
+        event_id:
+          type: integer
+          format: int64
+        occurred_at:
+          type: string
+          format: date-time
+        report_id:
+          type: integer
+          format: int64
+        heritage_site_id:
+          description: ID of the heritage site in S7
+          type: integer
+          format: int64
+        description:
+          type: string
+        media_ids:
+          description: IDs of the photos of the report; at least one
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64
